@@ -128,7 +128,8 @@ export function rhymes(a: string, b: string): boolean {
   const va = a.search(/[аоэуи]/), vb = b.search(/[аоэуи]/);
   if (va < 0 || vb < 0 || a[va] !== b[vb]) return false;
   const ta = a.slice(va), tb = b.slice(vb);
-  if (ta === tb) return ta.length > 1;
+  // Открытые мужские («аду́ — гробу́», «ты — красоты́») рифмуются по ударной гласной
+  if (ta === tb) return true;
   return Math.min(ta.length, tb.length) >= 3 && lev(ta, tb) <= 1;
 }
 
@@ -268,13 +269,15 @@ export function analyze(text: string, dict: StressDict): Poem {
     const group = lines.slice(i, j + 1);
     let next = 0;
     group.forEach((l, k) => {
+      // Строки без слогов (заголовки, даты, разделители) в рифмовке не участвуют
+      if (l.syls.length === 0) { l.letter = ''; return; }
       let letter = '';
-      for (let p = 0; p < k; p++) if (rhymes(l.tail, group[p].tail)) { letter = group[p].letter.toUpperCase(); group[p].partner = true; l.partner = true; break; }
+      for (let p = 0; p < k; p++) if (group[p].letter && rhymes(l.tail, group[p].tail)) { letter = group[p].letter.toUpperCase(); group[p].partner = true; l.partner = true; break; }
       if (!letter) letter = LETTERS[next++ % LETTERS.length];
       l.letter = l.end === 'М' ? letter.toLowerCase() : letter;
     });
     const letters = group.map((l) => l.letter).join('');
-    stanzas.push({ from: i, to: j, letters, name: schemeName(letters) });
+    if (letters) stanzas.push({ from: i, to: j, letters, name: schemeName(letters) });
     i = j + 1;
   }
 
