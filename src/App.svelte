@@ -23,10 +23,21 @@
 
   let editor: Editor | undefined = $state();
 
-  onMount(() => { app.init(); });
+  onMount(() => {
+    app.init();
+    // Не passive: иначе preventDefault не отменит прокрутку при Ctrl + колесо
+    window.addEventListener('wheel', onWheel, { passive: false });
+    return () => window.removeEventListener('wheel', onWheel);
+  });
   $effect(() => { app.applyTheme(); });
 
   function openPanel(p: Panel) { app.update({ panel: p }); }
+
+  function onWheel(e: WheelEvent) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    app.zoomBy(e.deltaY < 0 ? 0.1 : -0.1);
+  }
 
   function onKey(e: KeyboardEvent) {
     const ctrl = e.ctrlKey || e.metaKey;
@@ -34,6 +45,10 @@
     if (e.key === 'F1') { e.preventDefault(); openPanel('theory'); return; }
     if (e.key === 'Escape') { app.menuOpen = false; return; }
     if (!ctrl) return;
+    // Масштаб: Ctrl + «=»/«+» (и на цифровом блоке), Ctrl + «−», Ctrl + 0
+    if (code === 'Equal' || code === 'NumpadAdd' || e.key === '+') { e.preventDefault(); app.zoomBy(0.1); return; }
+    if (code === 'Minus' || code === 'NumpadSubtract') { e.preventDefault(); app.zoomBy(-0.1); return; }
+    if ((code === 'Digit0' || code === 'Numpad0') && !e.shiftKey) { e.preventDefault(); app.zoomBy(0); return; }
     if (code === 'KeyS' && !e.shiftKey) { e.preventDefault(); app.save(true); }
     else if (code === 'KeyN' && !e.shiftKey) { e.preventDefault(); app.newPoem(); }
     else if (code === 'KeyE' && !e.shiftKey) { e.preventDefault(); openPanel('export'); }

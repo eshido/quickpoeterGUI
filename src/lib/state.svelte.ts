@@ -13,14 +13,14 @@ export interface Settings {
   style: StyleKey; mode: Mode; custom: CustomTokens; savedStyles: SavedStyle[];
   libraryDir: string; defaultExt: 'md' | 'txt';
   autosave: boolean; snapshotOnSave: boolean; markDeviations: boolean; showPyrrhic: boolean;
-  highlight: Highlight; panel: Panel; lastFile: string | null;
+  highlight: Highlight; panel: Panel; lastFile: string | null; zoom: number;
 }
 
 const DEFAULTS: Settings = {
   style: 'minimal', mode: 'dark', custom: {}, savedStyles: [],
   libraryDir: '', defaultExt: 'md',
   autosave: true, snapshotOnSave: true, markDeviations: true, showPyrrhic: true,
-  highlight: 'stress', panel: 'library', lastFile: null
+  highlight: 'stress', panel: 'library', lastFile: null, zoom: 1
 };
 
 class App {
@@ -57,6 +57,7 @@ class App {
     const saved = await api.loadSettings();
     this.settings = { ...DEFAULTS, ...(saved as Partial<Settings>) };
     if (!this.settings.libraryDir) this.settings.libraryDir = await api.defaultLibraryDir();
+    if (this.settings.zoom !== 1) api.setZoom(this.settings.zoom).catch(() => {});
     if (this.settings.lastFile) {
       try { await this.open(this.settings.lastFile); } catch { this.settings.lastFile = null; }
     }
@@ -80,6 +81,15 @@ class App {
   update(p: Partial<Settings>) {
     this.settings = { ...this.settings, ...p };
     this.persist();
+  }
+
+  /** Масштаб окна: шаг 10 %, от 50 до 200 %. delta = 0 — сброс. */
+  zoomBy(delta: number) {
+    const next = delta === 0 ? 1 : Math.min(2, Math.max(0.5, Math.round((this.settings.zoom + delta) * 10) / 10));
+    if (next === this.settings.zoom && delta !== 0) return;
+    this.update({ zoom: next });
+    api.setZoom(next).catch((e) => this.notify('Не удалось изменить масштаб: ' + e));
+    this.notify('Масштаб ' + Math.round(next * 100) + ' %');
   }
 
   setCustom(k: keyof Tokens, v: unknown) {

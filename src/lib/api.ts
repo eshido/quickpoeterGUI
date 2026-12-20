@@ -104,3 +104,10 @@ export async function pickSavePath(defaultName: string, ext: string, label: stri
   const { save } = await import('@tauri-apps/plugin-dialog');
   return save({ defaultPath: defaultName, filters: [{ name: label, extensions: [ext] }] });
 }
+
+/** Масштаб всего окна (как Ctrl +/− в браузере). */
+export async function setZoom(scale: number): Promise<void> {
+  if (!inTauri) { document.documentElement.style.setProperty('zoom', String(scale)); return; }
+  const { getCurrentWebview } = await import('@tauri-apps/api/webview');
+  await getCurrentWebview().setZoom(scale);
+}
