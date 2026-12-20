@@ -1,0 +1,87 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { app, type Panel } from './lib/state.svelte';
+  import TopBar from './components/TopBar.svelte';
+  import Rail from './components/Rail.svelte';
+  import Editor from './components/Editor.svelte';
+  import PropsPanel from './components/PropsPanel.svelte';
+  import CustomPanel from './components/CustomPanel.svelte';
+  import Library from './components/panels/Library.svelte';
+  import Theory from './components/panels/Theory.svelte';
+  import Rhymes from './components/panels/Rhymes.svelte';
+  import Analysis from './components/panels/Analysis.svelte';
+  import History from './components/panels/History.svelte';
+  import Export from './components/panels/Export.svelte';
+  import Help from './components/panels/Help.svelte';
+  import SettingsPanel from './components/panels/Settings.svelte';
+  import { wordAt } from './lib/analysis';
+
+  const TITLES: Record<Panel, string> = {
+    editor: '', library: 'Библиотека', theory: 'Теория стихосложения', rhymes: 'Рифмы и словарь', analysis: 'Анализ',
+    history: 'История версий', export: 'Экспорт', help: 'Горячие клавиши', settings: 'Настройки'
+  };
+
+  let editor: Editor | undefined = $state();
+
+  onMount(() => { app.init(); });
+  $effect(() => { app.applyTheme(); });
+
+  function openPanel(p: Panel) { app.update({ panel: p }); }
+
+  function onKey(e: KeyboardEvent) {
+    const ctrl = e.ctrlKey || e.metaKey;
+    const code = e.code;
+    if (e.key === 'F1') { e.preventDefault(); openPanel('theory'); return; }
+    if (e.key === 'Escape') { app.menuOpen = false; return; }
+    if (!ctrl) return;
+    if (code === 'KeyS' && !e.shiftKey) { e.preventDefault(); app.save(true); }
+    else if (code === 'KeyN' && !e.shiftKey) { e.preventDefault(); app.newPoem(); }
+    else if (code === 'KeyE' && !e.shiftKey) { e.preventDefault(); openPanel('export'); }
+    else if (code === 'KeyR' && !e.shiftKey) {
+      e.preventDefault();
+      const w = wordAt(app.text, app.caret);
+      if (w) app.rhymeQuery = w.text.replace(/\u0301/g, '').toLowerCase();
+      openPanel('rhymes');
+    }
+    else if (code === 'Quote' || e.key === "'") { e.preventDefault(); editor?.stressAtCaret(); }
+    else if (e.shiftKey && code === 'KeyD') { e.preventDefault(); app.update({ mode: app.dark ? 'light' : 'dark' }); }
+    else if (e.shiftKey && code === 'KeyP') { e.preventDefault(); app.menuOpen = !app.menuOpen; }
+    else if (!e.shiftKey && (code === 'Digit1' || code === 'Digit2' || code === 'Digit3')) {
+      e.preventDefault();
+      app.update({ highlight: code === 'Digit1' ? 'stress' : code === 'Digit2' ? 'asson' : 'none' });
+    }
+  }
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+<div class="root">
+  <TopBar />
+  <div class="body">
+    <Rail />
+    {#if app.settings.panel !== 'editor'}
+      <aside class="left scroll" aria-label={TITLES[app.settings.panel]}>
+        <div class="panel-head">{TITLES[app.settings.panel]}</div>
+        {#if app.settings.panel === 'library'}<Library />
+        {:else if app.settings.panel === 'theory'}<Theory />
+        {:else if app.settings.panel === 'rhymes'}<Rhymes insert={(w) => editor?.insertWord(w)} />
+        {:else if app.settings.panel === 'analysis'}<Analysis />
+        {:else if app.settings.panel === 'history'}<History />
+        {:else if app.settings.panel === 'export'}<Export />
+        {:else if app.settings.panel === 'help'}<Help />
+        {:else if app.settings.panel === 'settings'}<SettingsPanel />{/if}
+      </aside>
+    {/if}
+    <main class="center"><Editor bind:this={editor} /></main>
+    {#if app.customOpen}<CustomPanel />{:else}<PropsPanel setStress={(i) => editor?.stressVowel(i)} />{/if}
+  </div>
+  {#if app.toast}<div class="toast" role="status">{app.toast}</div>{/if}
+</div>
+
+<style>
+  .root { height: 100%; display: flex; flex-direction: column; background: var(--bg); }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .left { width: 280px; flex-shrink: 0; background: var(--panel); border-right: var(--border) solid var(--line); padding-bottom: 16px; }
+  .center { flex: 1; min-width: 0; display: flex; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 14px; border-radius: var(--r); background: var(--text); color: var(--bg); font-size: 12px; font-weight: 600; box-shadow: 0 8px 24px var(--shadow); z-index: 50; }
+</style>

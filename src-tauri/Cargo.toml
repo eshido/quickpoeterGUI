@@ -1,36 +1,30 @@
 [package]
 name = "quickpoeter_gui"
-version = "1.0.0"
-description = "A Tauri App"
-authors = ["sitandr"]
-license = "GPL"
-repository = "https://github.com/sitandr/quickpoeterGUI"
-default-run = "quickpoeter_gui"
+version = "2.0.0"
+description = "Quickpoeter — редактор стихов с ударениями, ритмом и рифмами"
+authors = ["sitandr", "eshido"]
+license = "GPL-3.0-or-later"
+repository = "https://github.com/eshido/quickpoeterGUI"
 edition = "2021"
-rust-version = "1.57"
+rust-version = "1.77"
 
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+[lib]
+name = "quickpoeter_gui_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.0.0-alpha.0", features = [] }
+tauri-build = { version = "2", features = [] }
 
 [dependencies]
-serde_json = "1.0"
-serde = { version = "1.0", features = ["derive"] }
-tauri = { version = "2.0.0-alpha.0", features = ["api-all"] }
-# for local development
-# quickpoeter = { path = "../../quickpoeter/" }
-quickpoeter = { git = "https://github.com/sitandr/quickpoeter_core" }
-lazy_static = "1.4.0"
-ordered-float = "*"
-serde_yaml = "*"
-# clap = "*"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+quickpoeter = { path = "../core" }
+once_cell = "1"
 
-[features]
-# by default Tauri runs in production mode
-# when `tauri dev` runs it is executed with `cargo run --no-default-features` if `devPath` is an URL
-default = ["custom-protocol"]
-# this feature is used used for production builds where `devPath` points to the filesystem
-# DO NOT remove this
-edit_distances = ["quickpoeter/edit_distances"]
-custom-protocol = ["tauri/custom-protocol"]
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true
