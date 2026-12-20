@@ -5,6 +5,10 @@
   const parts = (ex: string) => ex.split(/(\+[а-яё])/i).map((p) => (p.startsWith('+') ? { t: p.slice(1), st: true } : { t: p, st: false }));
 </script>
 
+<div class="pad stack">
+  <button class="btn-primary wide" onclick={() => (app.view = 'book')}>Открыть учебник (F1)</button>
+  <button class="btn-ghost" onclick={() => (app.view = 'trainer')}>Тренажёр</button>
+</div>
 <div class="sec-h"><span>Стопы</span></div>
 {#each THEORY.feet as f}
   <div class="card" class:cur={cur === f.key}>

@@ -204,16 +204,56 @@ function endOf(l: Line): Line['end'] {
   return after === 0 ? 'М' : after === 1 ? 'Ж' : after === 2 ? 'Д' : 'Г';
 }
 
-export function analyze(text: string, dict: StressDict): Poem {
-  const lines: Line[] = text.split('\n').map((t) => {
-    const words = [...t.matchAll(WORD_RE)].map((m) => parseWord(m, dict));
-    const syls: Syl[] = [];
-    words.forEach((w, wi) => w.vowels.forEach((pos, vi) => syls.push({ pos, kind: 'none', word: wi, vi })));
-    const l = { text: t, blank: t.trim() === '', words, syls, last: -1, end: '', tail: '',
-      letter: '', partner: false, cells: [], inMeter: true, feet: 0 } as Line;
-    refresh(l);
-    return l;
+export function buildLine(t: string, dict: StressDict): Line {
+  const words = [...t.matchAll(WORD_RE)].map((m) => parseWord(m, dict));
+  const syls: Syl[] = [];
+  words.forEach((w, wi) => w.vowels.forEach((pos, vi) => syls.push({ pos, kind: 'none', word: wi, vi })));
+  const l = { text: t, blank: t.trim() === '', words, syls, last: -1, end: '', tail: '',
+    letter: '', partner: false, cells: [], inMeter: true, feet: 0 } as Line;
+  refresh(l);
+  return l;
+}
+
+export interface Fit { key: string; name: string; scheme: string; cost: number; viol: number[]; feet: number; cells: Cell[]; ok: boolean; end: Line['end']; tail: string; line: Line }
+
+/** Примеряет одну строку к размеру (подбирает ударения омографов под него). */
+export function fitLine(text: string, dict: StressDict, key: string): Fit {
+  const m = METERS.find((x) => x.key === key) ?? METERS[0];
+  const l = buildLine(text, dict);
+  chooseVariants(l, m);
+  const { cost, viol } = lineCost(l, m);
+  const cells: Cell[] = l.syls.map((s, i) => {
+    const strong = isStrong(i, m);
+    if (s.kind === 'unknown') return 'unknown';
+    if (viol.includes(i)) return 'viol';
+    if (s.kind === 'P') return 'stress';
+    if (s.kind === 'mono') return strong ? 'mono' : 'weak';
+    return strong && i <= l.last ? 'strong' : 'weak';
   });
+  l.end = endOf(l); l.tail = l.last >= 0 ? rhymeTail(l.text, l.syls[l.last].pos) : '';
+  return { key: m.key, name: m.name, scheme: m.scheme, cost, viol, feet: feetOf(l, m), cells, ok: viol.length === 0 && l.last >= 0, end: l.end, tail: l.tail, line: l };
+}
+
+/** Примерка строки ко всем пяти размерам, лучшие — первыми. */
+export function fitAll(text: string, dict: StressDict): Fit[] {
+  return METERS.map((m) => fitLine(text, dict, m.key)).sort((a, b) => a.cost - b.cost);
+}
+
+/** Нормализованное окончание отдельного слова для сравнения рифм. */
+export function wordTail(word: string, dict: StressDict): string {
+  const l = buildLine(word, dict);
+  return l.last >= 0 ? rhymeTail(l.text, l.syls[l.last].pos) : '';
+}
+
+/** Точная (true), неточная (false) или не рифма (null). */
+export function rhymeKind(a: string, b: string): boolean | null {
+  if (!a || !b || !rhymes(a, b)) return null;
+  const va = a.search(/[аоэуи]/), vb = b.search(/[аоэуи]/);
+  return a.slice(va) === b.slice(vb);
+}
+
+export function analyze(text: string, dict: StressDict): Poem {
+  const lines: Line[] = text.split('\n').map((t) => buildLine(t, dict));
 
   // Размер: для каждой схемы подбираем варианты омографов и считаем штраф по всем строкам
   const content = () => lines.filter((l) => !l.blank && l.syls.length > 0 && l.last >= 0);

@@ -6,6 +6,14 @@ import { applyTokens, buildTokens, resolveDark, type CustomTokens, type Mode, ty
 
 export type Panel = 'editor' | 'library' | 'theory' | 'rhymes' | 'analysis' | 'history' | 'export' | 'help' | 'settings';
 export type Highlight = 'stress' | 'asson' | 'none';
+export type View = 'editor' | 'book' | 'trainer';
+
+export interface TrainerStats {
+  meter: { right: number; total: number; streak: number; best: number };
+  rhyme: { games: number; best: number; words: number };
+  line: { right: number; total: number };
+}
+const EMPTY_STATS: TrainerStats = { meter: { right: 0, total: 0, streak: 0, best: 0 }, rhyme: { games: 0, best: 0, words: 0 }, line: { right: 0, total: 0 } };
 
 export interface SavedStyle { name: string; style: StyleKey; custom: CustomTokens }
 
@@ -13,14 +21,14 @@ export interface Settings {
   style: StyleKey; mode: Mode; custom: CustomTokens; savedStyles: SavedStyle[];
   libraryDir: string; defaultExt: 'md' | 'txt';
   autosave: boolean; snapshotOnSave: boolean; markDeviations: boolean; showPyrrhic: boolean;
-  highlight: Highlight; panel: Panel; lastFile: string | null; zoom: number;
+  highlight: Highlight; panel: Panel; lastFile: string | null; zoom: number; trainer: TrainerStats;
 }
 
 const DEFAULTS: Settings = {
   style: 'minimal', mode: 'dark', custom: {}, savedStyles: [],
   libraryDir: '', defaultExt: 'md',
   autosave: true, snapshotOnSave: true, markDeviations: true, showPyrrhic: true,
-  highlight: 'stress', panel: 'library', lastFile: null, zoom: 1
+  highlight: 'stress', panel: 'library', lastFile: null, zoom: 1, trainer: EMPTY_STATS
 };
 
 class App {
@@ -37,6 +45,8 @@ class App {
   saving = $state(false);
 
   // Интерфейс
+  view = $state<View>('editor');
+  bookSection = $state('feet');
   menuOpen = $state(false);
   customOpen = $state(false);
   caret = $state(0);
@@ -56,6 +66,7 @@ class App {
   async init() {
     const saved = await api.loadSettings();
     this.settings = { ...DEFAULTS, ...(saved as Partial<Settings>) };
+    this.settings.trainer = { ...EMPTY_STATS, ...(this.settings.trainer ?? {}) };
     if (!this.settings.libraryDir) this.settings.libraryDir = await api.defaultLibraryDir();
     if (this.settings.zoom !== 1) api.setZoom(this.settings.zoom).catch(() => {});
     if (this.settings.lastFile) {
@@ -83,13 +94,20 @@ class App {
     this.persist();
   }
 
-  /** Масштаб окна: шаг 10 %, от 50 до 200 %. delta = 0 — сброс. */
-  zoomBy(delta: number) {
-    const next = delta === 0 ? 1 : Math.min(2, Math.max(0.5, Math.round((this.settings.zoom + delta) * 10) / 10));
-    if (next === this.settings.zoom && delta !== 0) return;
+  /** Масштаб интерфейса (всё окно): 0.8–1.5. */
+  setUiZoom(v: number) {
+    const next = Math.min(1.5, Math.max(0.8, v));
     this.update({ zoom: next });
     api.setZoom(next).catch((e) => this.notify('Не удалось изменить масштаб: ' + e));
-    this.notify('Масштаб ' + Math.round(next * 100) + ' %');
+  }
+
+  /** Размер текста стиха (Ctrl +/−): шаг 2 px, 12–48 px. delta = 0 — размер стиля по умолчанию. */
+  textSizeBy(delta: number) {
+    const custom = { ...this.settings.custom };
+    if (delta === 0) delete custom.size;
+    else custom.size = Math.min(48, Math.max(12, this.tokens.size + delta));
+    this.update({ custom });
+    this.notify('Текст стиха ' + this.tokens.size + ' px');
   }
 
   setCustom(k: keyof Tokens, v: unknown) {
@@ -115,6 +133,24 @@ class App {
       this.dictReady = true;
       this.dictVersion++;
     } catch (e) { this.notify('Словарь ещё загружается…'); setTimeout(() => this.lookup(), 1500); }
+  }
+
+  /** Подгружает ударения для произвольных слов (учебник, тренажёр). Возвращает словарь. */
+  async ensureWords(text: string): Promise<StressDict> {
+    const missing = wordsToLookup(text).filter((w) => !this.dict.has(w));
+    if (missing.length) {
+      const res = await api.findStresses(missing);
+      missing.forEach((w, i) => this.dict.set(w, res[i] ?? []));
+      this.dictVersion++;
+    }
+    return this.dict;
+  }
+  get stressDict(): StressDict { void this.dictVersion; return this.dict; }
+
+  stats(fn: (s: TrainerStats) => void) {
+    const s = $state.snapshot(this.settings.trainer) as TrainerStats;
+    fn(s);
+    this.update({ trainer: s });
   }
 
   // ---------- Файлы ----------

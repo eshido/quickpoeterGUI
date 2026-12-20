@@ -15,6 +15,8 @@
   import Help from './components/panels/Help.svelte';
   import SettingsPanel from './components/panels/Settings.svelte';
   import { wordAt } from './lib/analysis';
+  import TheoryBook from './components/book/TheoryBook.svelte';
+  import Trainer from './components/trainer/Trainer.svelte';
 
   const TITLES: Record<Panel, string> = {
     editor: '', library: 'Библиотека', theory: 'Теория стихосложения', rhymes: 'Рифмы и словарь', analysis: 'Анализ',
@@ -31,24 +33,24 @@
   });
   $effect(() => { app.applyTheme(); });
 
-  function openPanel(p: Panel) { app.update({ panel: p }); }
+  function openPanel(p: Panel) { app.view = 'editor'; app.update({ panel: p }); }
 
   function onWheel(e: WheelEvent) {
     if (!(e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
-    app.zoomBy(e.deltaY < 0 ? 0.1 : -0.1);
+    app.textSizeBy(e.deltaY < 0 ? 2 : -2);
   }
 
   function onKey(e: KeyboardEvent) {
     const ctrl = e.ctrlKey || e.metaKey;
     const code = e.code;
-    if (e.key === 'F1') { e.preventDefault(); openPanel('theory'); return; }
+    if (e.key === 'F1') { e.preventDefault(); app.view = app.view === 'book' ? 'editor' : 'book'; return; }
     if (e.key === 'Escape') { app.menuOpen = false; return; }
     if (!ctrl) return;
-    // Масштаб: Ctrl + «=»/«+» (и на цифровом блоке), Ctrl + «−», Ctrl + 0
-    if (code === 'Equal' || code === 'NumpadAdd' || e.key === '+') { e.preventDefault(); app.zoomBy(0.1); return; }
-    if (code === 'Minus' || code === 'NumpadSubtract') { e.preventDefault(); app.zoomBy(-0.1); return; }
-    if ((code === 'Digit0' || code === 'Numpad0') && !e.shiftKey) { e.preventDefault(); app.zoomBy(0); return; }
+    // Размер текста стиха: Ctrl + «=»/«+» (и на цифровом блоке), Ctrl + «−», Ctrl + 0. Масштаб интерфейса — в настройках.
+    if (code === 'Equal' || code === 'NumpadAdd' || e.key === '+') { e.preventDefault(); app.textSizeBy(2); return; }
+    if (code === 'Minus' || code === 'NumpadSubtract') { e.preventDefault(); app.textSizeBy(-2); return; }
+    if ((code === 'Digit0' || code === 'Numpad0') && !e.shiftKey) { e.preventDefault(); app.textSizeBy(0); return; }
     if (code === 'KeyS' && !e.shiftKey) { e.preventDefault(); app.save(true); }
     else if (code === 'KeyN' && !e.shiftKey) { e.preventDefault(); app.newPoem(); }
     else if (code === 'KeyE' && !e.shiftKey) { e.preventDefault(); openPanel('export'); }
@@ -74,6 +76,9 @@
   <TopBar />
   <div class="body">
     <Rail />
+    {#if app.view === 'book'}<TheoryBook />
+    {:else if app.view === 'trainer'}<Trainer />
+    {:else}
     {#if app.settings.panel !== 'editor'}
       <aside class="left scroll" aria-label={TITLES[app.settings.panel]}>
         <div class="panel-head">{TITLES[app.settings.panel]}</div>
@@ -89,6 +94,7 @@
     {/if}
     <main class="center"><Editor bind:this={editor} /></main>
     {#if app.customOpen}<CustomPanel />{:else}<PropsPanel setStress={(i) => editor?.stressVowel(i)} />{/if}
+    {/if}
   </div>
   {#if app.toast}<div class="toast" role="status">{app.toast}</div>{/if}
 </div>

@@ -26,6 +26,16 @@
   </div>
 </div>
 
+<div class="sec-h"><span>Интерфейс</span></div>
+<div class="pad stack">
+  <span class="muted small">Масштаб панелей, меню и текста целиком. Размер только текста стиха — Ctrl + / Ctrl −.</span>
+  <div class="seg" role="group" aria-label="Масштаб интерфейса">
+    {#each [0.8, 0.9, 1, 1.1, 1.25, 1.5] as z}
+      <button aria-pressed={app.settings.zoom === z} onclick={() => app.setUiZoom(z)}>{Math.round(z * 100)}%</button>
+    {/each}
+  </div>
+</div>
+
 <div class="sec-h"><span>Сохранение</span></div>
 <label class="check"><input type="checkbox" checked={app.settings.autosave} onchange={(e) => app.update({ autosave: (e.target as HTMLInputElement).checked })} />Автосохранение каждые 30 с</label>
 <label class="check"><input type="checkbox" checked={app.settings.snapshotOnSave} onchange={(e) => app.update({ snapshotOnSave: (e.target as HTMLInputElement).checked })} />Снимок в историю при сохранении</label>
