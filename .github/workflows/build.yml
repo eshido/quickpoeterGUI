@@ -88,6 +88,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ls -la out
+          find out -type f
           gh release create "build-${{ github.run_number }}" --repo "${{ github.repository }}" --draft --target "${{ github.sha }}" \
-            --title "Сборка ${{ github.run_number }} (черновик)" --notes "Автосборка из ${{ github.sha }}: Windows и macOS" out/*
+            --title "Сборка ${{ github.run_number }} (черновик)" --notes "Автосборка из ${{ github.sha }}: Windows и macOS" $(find out -type f)
