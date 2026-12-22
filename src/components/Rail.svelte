@@ -24,6 +24,9 @@
   <button title="Учебник (F1)" aria-label="Учебник" aria-pressed={app.view === 'book'} onclick={() => (app.view = app.view === 'book' ? 'editor' : 'book')}>
     <Icon name="theory" size={20} stroke={1.7} /><span class="plus">+</span>
   </button>
+  <button title="Лаборатория ритма" aria-label="Лаборатория ритма" aria-pressed={app.view === 'rhythm'} onclick={() => (app.view = app.view === 'rhythm' ? 'editor' : 'rhythm')}>
+    <Icon name="rhythm" size={20} stroke={1.7} />
+  </button>
   <button title="Тренажёр" aria-label="Тренажёр" aria-pressed={app.view === 'trainer'} onclick={() => (app.view = app.view === 'trainer' ? 'editor' : 'trainer')}>
     <Icon name="target" size={20} stroke={1.7} />
   </button>

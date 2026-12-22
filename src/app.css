@@ -58,3 +58,10 @@ input, textarea, [contenteditable] { user-select: text; }
 .badge-b { background: var(--acc-soft); color: var(--acc); }
 .rhyme-badge { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--r); font-size: 12px; font-weight: 700; }
 .empty { padding: 12px 16px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+/* Боковые панели: без горизонтальной прокрутки, длинный текст переносится */
+.list-row > *, .def-row .col > *, .field-row, .check { min-width: 0; overflow-wrap: anywhere; }
+.list-row > :first-child { flex: 1 1 auto; }
+.list-row > :last-child { flex: 0 1 auto; text-align: right; }
+.field-row .select { flex: 0 1 auto; min-width: 0; }
+.kbd { white-space: normal; }

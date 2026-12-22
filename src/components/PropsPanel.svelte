@@ -98,7 +98,7 @@
 </aside>
 
 <style>
-  .props { width: 288px; flex-shrink: 0; background: var(--panel); border-left: var(--border) solid var(--line); padding-bottom: 20px; }
+  .props { width: var(--right-w); flex-shrink: 0; overflow-x: hidden; background: var(--panel); border-left: var(--border) solid var(--line); padding-bottom: 20px; }
   .big { font-size: 18px; font-weight: 700; }
   .small { font-size: 12px; }
   .mono { font-family: var(--mono); font-weight: 700; letter-spacing: .08em; color: var(--acc); }

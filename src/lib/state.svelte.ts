@@ -6,7 +6,7 @@ import { applyTokens, buildTokens, resolveDark, type CustomTokens, type Mode, ty
 
 export type Panel = 'editor' | 'library' | 'theory' | 'rhymes' | 'analysis' | 'history' | 'export' | 'help' | 'settings';
 export type Highlight = 'stress' | 'asson' | 'none';
-export type View = 'editor' | 'book' | 'trainer';
+export type View = 'editor' | 'book' | 'trainer' | 'rhythm';
 
 export interface TrainerStats {
   meter: { right: number; total: number; streak: number; best: number };
@@ -22,13 +22,15 @@ export interface Settings {
   libraryDir: string; defaultExt: 'md' | 'txt';
   autosave: boolean; snapshotOnSave: boolean; markDeviations: boolean; showPyrrhic: boolean;
   highlight: Highlight; panel: Panel; lastFile: string | null; zoom: number; trainer: TrainerStats;
+  leftWidth: number; rightWidth: number;
 }
 
 const DEFAULTS: Settings = {
   style: 'minimal', mode: 'dark', custom: {}, savedStyles: [],
   libraryDir: '', defaultExt: 'md',
   autosave: true, snapshotOnSave: true, markDeviations: true, showPyrrhic: true,
-  highlight: 'stress', panel: 'library', lastFile: null, zoom: 1, trainer: EMPTY_STATS
+  highlight: 'stress', panel: 'library', lastFile: null, zoom: 1, trainer: EMPTY_STATS,
+  leftWidth: 280, rightWidth: 288
 };
 
 class App {

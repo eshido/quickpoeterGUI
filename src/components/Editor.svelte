@@ -126,18 +126,19 @@
 
   // Подстраиваем высоту textarea под текст, чтобы прокручивалась вся страница стиха
   const lineCount = $derived(app.text.split('\n').length);
+  // Ширина колонки ритма — по самой длинной строке (квадрат 8 px + зазор 3 px на слог)
+  const rhythmW = $derived(Math.max(104, Math.max(0, ...app.poem.lines.map((l) => l.syls.length)) * 11 + 4));
 </script>
 
 <div class="wrap scroll" bind:this={wrap}>
   <div class="paper">
-    <div class="head">
-      <div class="g">Слог</div><div class="txt">Текст</div><div class="rh">Ритм</div><div class="c">Оконч.</div><div class="c">Рифма</div>
-    </div>
     <div class="grid" style:--n={lineCount}>
       <div class="col gutter" aria-hidden="true">
+        <div class="hcell r">Слог</div>
         {#each app.poem.lines as l}<div class="row">{l.syls.length || ''}</div>{/each}
       </div>
       <div class="col text">
+        <div class="hcell">Текст</div>
         <div class="layer">
           <div class="overlay" aria-hidden="true">
             {#each rendered as r}
@@ -150,22 +151,25 @@
             style:height="calc(var(--line-h) * {lineCount})"></textarea>
         </div>
       </div>
-      <div class="col rhythm" aria-hidden="true">
-        {#each app.poem.lines as l}
-          <div class="row cells">
-            {#each l.cells as c}<i class="cell {c}" class:nopyr={!app.settings.showPyrrhic}></i>{/each}
-          </div>
-        {/each}
-      </div>
       <div class="col endc" aria-hidden="true">
+        <div class="hcell c">Оконч.</div>
         {#each app.poem.lines as l}<div class="row c end">{l.blank ? '' : l.end}</div>{/each}
       </div>
       <div class="col letters" aria-hidden="true">
+        <div class="hcell c">Рифма</div>
         {#each app.poem.lines as l}
           <div class="row c">
             {#if l.letter}
               <span class="rb" class:alone={!l.partner} style:--lc={letterColor(l.letter)}>{l.letter}</span>
             {/if}
+          </div>
+        {/each}
+      </div>
+      <div class="col rhythm" aria-hidden="true" style:width="{rhythmW}px">
+        <div class="hcell">Ритм</div>
+        {#each app.poem.lines as l}
+          <div class="row cells">
+            {#each l.cells as c}<i class="cell {c}" class:nopyr={!app.settings.showPyrrhic}></i>{/each}
           </div>
         {/each}
       </div>
@@ -175,18 +179,16 @@
 
 <style>
   .wrap { flex: 1; overflow: auto; background: var(--bg); }
-  .paper { max-width: 1000px; margin: 0 auto; padding: 32px 28px 80px; }
-  .head { display: flex; gap: 12px; padding-bottom: 12px; font-size: 11px; font-weight: 600; color: var(--muted); }
-  .head .g { width: 26px; text-align: right; }
-  .head .txt { flex: 1; }
-  .head .rh { width: 132px; }
-  .head .c { width: 40px; text-align: center; }
-  .grid { display: flex; gap: 12px; align-items: flex-start; }
+  .paper { width: max-content; min-width: 100%; padding: 32px 28px 80px; }
+  .hcell { height: 28px; display: flex; align-items: flex-start; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .hcell.r { justify-content: flex-end; }
+  .hcell.c { justify-content: center; }
+  .grid { display: flex; gap: 12px; align-items: flex-start; width: 100%; }
   .col { display: flex; flex-direction: column; flex-shrink: 0; }
   .row { height: var(--line-h); display: flex; align-items: center; white-space: pre; }
   .gutter { width: 26px; }
   .gutter .row { justify-content: flex-end; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .text { flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+  .text { flex: 1 0 auto; min-width: 240px; }
   .layer { position: relative; width: max-content; min-width: 100%; }
   .overlay, textarea { font-family: var(--font); font-size: var(--size); letter-spacing: var(--ls); line-height: var(--line-h); tab-size: 4; font-kerning: normal; font-variant-ligatures: none; }
   .overlay { color: var(--text); padding: 0 4px 0 2px; }
@@ -211,9 +213,10 @@
   .viol { text-decoration: underline wavy var(--acc2); text-decoration-thickness: 1.5px; text-underline-offset: 0.3em; }
   .unk { text-decoration: underline dotted var(--muted); text-underline-offset: 0.32em; }
 
-  .rhythm { width: 132px; }
+  .rhythm { flex-shrink: 0; }
   .cells { gap: 3px; }
   .cell { display: inline-block; width: 8px; height: 8px; border-radius: var(--dot-r); border: 2px solid var(--line); flex-shrink: 0; }
+  .rhythm { padding-left: 8px; }
   .cell.stress { background: var(--acc); border-color: var(--acc); }
   .cell.mono { background: color-mix(in srgb, var(--acc) 45%, transparent); border-color: var(--acc); }
   .cell.strong { border-color: var(--acc); opacity: .5; }

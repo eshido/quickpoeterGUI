@@ -370,3 +370,30 @@ export function stripStressMarks(text: string): string {
 export function cellSymbol(c: Cell): string {
   return c === 'stress' || c === 'viol' ? '—' : c === 'mono' ? '–' : '◡';
 }
+
+// ---------- Ритмический профиль (для неклассических размеров) ----------
+
+export interface Profile { stresses: number[]; intervals: number[]; anacrusis: number; clausula: number }
+
+/** Позиции ударений по словарю (без подгонки под размер) и интервалы между ними. */
+export function profileOf(text: string, dict: StressDict): Profile {
+  const l = buildLine(text, dict);
+  const st: number[] = [];
+  l.syls.forEach((s, i) => { if (s.kind === 'P' || (s.kind === 'mono' && s.word === l.words.length - 1)) st.push(i); });
+  const intervals = st.slice(1).map((x, i) => x - st[i] - 1);
+  return { stresses: st, intervals, anacrusis: st.length ? st[0] : 0, clausula: st.length ? l.syls.length - 1 - st[st.length - 1] : 0 };
+}
+
+/** Тип стиха по интервалам между ударениями во всех строках. */
+export function verseKind(profiles: Profile[]): { name: string; desc: string } {
+  const all = profiles.flatMap((p) => p.intervals);
+  if (!all.length) return { name: '—', desc: 'Недостаточно ударений для оценки.' };
+  const set = new Set(all);
+  const only = (...xs: number[]) => [...set].every((v) => xs.includes(v));
+  if (only(1)) return { name: 'Двусложный размер', desc: 'Между ударениями ровно по одному безударному слогу — ямб или хорей.' };
+  if (only(2)) return { name: 'Трёхсложный размер', desc: 'Между ударениями ровно по два безударных слога — дактиль, амфибрахий или анапест.' };
+  if (only(1, 3)) return { name: 'Двусложный с пропусками', desc: 'Интервалы 1 и 3 — ямб или хорей с пропусками ударений (пиррихиями).' };
+  if (only(1, 2)) return { name: 'Дольник', desc: 'Между ударениями то один, то два безударных слога. Частый размер XX века и песен.' };
+  if (only(1, 2, 3)) return { name: 'Тактовик', desc: 'Интервалы от одного до трёх безударных слогов. Ритм держится на числе ударений в строке.' };
+  return { name: 'Акцентный или свободный стих', desc: 'Интервалы сильно различаются. Ритм создаёт число ударений, паузы и интонация, а не слоговая схема.' };
+}

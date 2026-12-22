@@ -124,7 +124,7 @@
 </aside>
 
 <style>
-  .custom { width: 288px; flex-shrink: 0; background: var(--panel); border-left: var(--border) solid var(--line); padding-bottom: 20px; }
+  .custom { width: var(--right-w); flex-shrink: 0; overflow-x: hidden; background: var(--panel); border-left: var(--border) solid var(--line); padding-bottom: 20px; }
   .small { font-size: 12px; }
   .grow { flex: 1; }
   .color-row { display: flex; align-items: center; gap: 10px; padding: 3px 16px; font-size: 12px; min-height: 30px; }

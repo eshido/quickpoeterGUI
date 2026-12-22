@@ -15,6 +15,8 @@
   import Help from './components/panels/Help.svelte';
   import SettingsPanel from './components/panels/Settings.svelte';
   import { wordAt } from './lib/analysis';
+  import Resizer from './components/Resizer.svelte';
+  import RhythmLab from './components/rhythm/RhythmLab.svelte';
   import TheoryBook from './components/book/TheoryBook.svelte';
   import Trainer from './components/trainer/Trainer.svelte';
 
@@ -72,12 +74,13 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="root">
+<div class="root" style:--left-w="{app.settings.leftWidth}px" style:--right-w="{app.settings.rightWidth}px">
   <TopBar />
   <div class="body">
     <Rail />
     {#if app.view === 'book'}<TheoryBook />
     {:else if app.view === 'trainer'}<Trainer />
+    {:else if app.view === 'rhythm'}<RhythmLab />
     {:else}
     {#if app.settings.panel !== 'editor'}
       <aside class="left scroll" aria-label={TITLES[app.settings.panel]}>
@@ -91,8 +94,10 @@
         {:else if app.settings.panel === 'help'}<Help />
         {:else if app.settings.panel === 'settings'}<SettingsPanel />{/if}
       </aside>
+      <Resizer side="left" />
     {/if}
     <main class="center"><Editor bind:this={editor} /></main>
+    <Resizer side="right" />
     {#if app.customOpen}<CustomPanel />{:else}<PropsPanel setStress={(i) => editor?.stressVowel(i)} />{/if}
     {/if}
   </div>
@@ -102,7 +107,7 @@
 <style>
   .root { height: 100%; display: flex; flex-direction: column; background: var(--bg); }
   .body { flex: 1; display: flex; min-height: 0; }
-  .left { width: 280px; flex-shrink: 0; background: var(--panel); border-right: var(--border) solid var(--line); padding-bottom: 16px; }
+  .left { width: var(--left-w); flex-shrink: 0; background: var(--panel); border-right: var(--border) solid var(--line); padding-bottom: 16px; overflow-x: hidden; }
   .center { flex: 1; min-width: 0; display: flex; }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 14px; border-radius: var(--r); background: var(--text); color: var(--bg); font-size: 12px; font-weight: 600; box-shadow: 0 8px 24px var(--shadow); z-index: 50; }
 </style>
