@@ -76,7 +76,8 @@ jobs:
 
   draft:
     # Черновик релиза со всеми установщиками (виден только владельцу)
-    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    # Создаётся и тогда, когда одна из платформ не собралась (например, нет свободных машин с macOS)
+    if: ${{ always() && !startsWith(github.ref, 'refs/tags/') }}
     needs: build
     runs-on: ubuntu-latest
     steps:
