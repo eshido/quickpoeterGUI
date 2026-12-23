@@ -23,5 +23,6 @@ pub mod api;
 pub mod finder;
 pub mod meaner;
 pub mod reader;
+pub mod rhyme_index;
 pub mod translator_ru;
 pub mod translator_struct;

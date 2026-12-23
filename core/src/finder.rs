@@ -530,6 +530,11 @@ impl WordCollector {
         self.get_index(not_stressed).map(|&ind| &self.words[ind])
     }
 
+    /// Все словоформы в порядке частотности леммы (чем меньше индекс, тем популярнее слово).
+    pub fn all_words(&self) -> &[Word] {
+        &self.words
+    }
+
     /// Все различные варианты основного ударения (индексы гласных) для написания слова;
     /// первым идёт вариант самого частотного слова.
     pub fn get_stress_variants(&self, not_stressed: &str) -> Vec<usize> {

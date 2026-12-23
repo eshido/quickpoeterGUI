@@ -5,6 +5,7 @@ use once_cell::sync::Lazy;
 use quickpoeter::api::{find, find_from_args, string2word, Args};
 use quickpoeter::finder::WordCollector;
 use quickpoeter::meaner::MeanTheme;
+use quickpoeter::rhyme_index::{exact_key, Level, RhymeIndex};
 use quickpoeter::reader::{GeneralSettings, MeanStrThemes};
 use serde::Serialize;
 use std::fs;
@@ -28,6 +29,40 @@ fn err<E: std::fmt::Display>(e: E) -> String {
 #[tauri::command(async)]
 fn load_data() {
     Lazy::force(&WC);
+    // Индекс точных рифм строится ~1–2 с — в фоне, чтобы первое окно открылось сразу
+    std::thread::spawn(|| { Lazy::force(&RI); });
+}
+
+static RI: Lazy<RhymeIndex> = Lazy::new(|| RhymeIndex::build(&WC));
+
+#[derive(Serialize)]
+struct LeveledRhyme {
+    word: String,
+    stress: usize,
+    syllables: usize,
+    level: &'static str,
+}
+
+/// Рифмы по совпадению окончания (точные, затем приблизительные), от частых слов к редким.
+#[tauri::command(async)]
+fn exact_rhymes(word: String, stress: Option<usize>, limit: usize) -> Vec<LeveledRhyme> {
+    let w = word.to_lowercase().replace(['\u{301}', '\''], "");
+    let Some(st) = stress.or_else(|| stress_variants(&w).first().copied()) else { return vec![] };
+    let key = exact_key(&w, st);
+    if key.is_empty() { return vec![]; }
+    let words = WC.all_words();
+    RI.lookup(&key, limit + 1)
+        .into_iter()
+        .map(|(i, l)| (&words[i as usize], l))
+        .filter(|(x, _)| x.src != w)
+        .take(limit)
+        .map(|(x, l)| LeveledRhyme {
+            word: x.src.clone(),
+            stress: x.get_stresses().0,
+            syllables: vowel_count(&x.src),
+            level: if l == Level::Exact { "exact" } else { "approx" },
+        })
+        .collect()
 }
 
 fn vowel_count(s: &str) -> usize {
@@ -378,6 +413,7 @@ pub fn run() {
             load_data,
             find_stresses,
             get_rhymes,
+            exact_rhymes,
             get_themes,
             default_library_dir,
             list_poems,

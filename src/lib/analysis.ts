@@ -28,7 +28,7 @@ export interface Line {
   last: number;                // индекс последнего ударного слога (-1, если нет)
   end: '' | 'М' | 'Ж' | 'Д' | 'Г';
   tail: string;                // нормализованное окончание для сравнения рифм
-  letter: string; partner: boolean;
+  letter: string; partner: boolean; rlevel?: RhymeLevel;
   cells: Cell[]; inMeter: boolean; feet: number;
 }
 
@@ -87,33 +87,88 @@ function parseWord(m: RegExpMatchArray, dict: StressDict): Word {
 
 // ---------- Рифма ----------
 
+// Нормализованное окончание («ключ рифмы») от ударной гласной до конца строки.
+// Та же логика продублирована в core/src/rhyme_index.rs — при правке меняйте оба места.
+//  · гласные: я→а, ю→у, е→э, ё→о, ы→и; заударные редуцируются (о→а, э→и);
+//  · йот: «я, ю, е, ё» после гласной, «ь», «ъ» или в начале дают «й» («моя́» → йа);
+//  · мягкость: согласная перед «ь» или «е, ё, ю, я, и» помечается апострофом (ж, ш, ц, ч, щ, й — без пометки);
+//  · конечная согласная оглушается, «-тся/-ться» → «ца», повторы сливаются.
 const VOWEL_MAP: Record<string, string> = { 'я': 'а', 'ю': 'у', 'е': 'э', 'ё': 'о', 'ы': 'и' };
 const DEVOICE: Record<string, string> = { 'б': 'п', 'в': 'ф', 'г': 'к', 'д': 'т', 'ж': 'ш', 'з': 'с' };
-const REDUCE: Record<string, string> = { 'о': 'а', 'э': 'и', 'а': 'а', 'у': 'у', 'и': 'и' };
+const REDUCE: Record<string, string> = { 'о': 'а', 'э': 'и' };
+const IOT = 'еёюя';
+const SOFTENS = 'еёюяи';
+const NO_SOFT = 'жшцчщй';
+const SONORANT = 'лмнрй';
+const VOICELESS = 'пфктшсхцчщ';
 
-function rhymeTail(line: string, vowelPos: number): string {
-  let raw = line.slice(vowelPos).toLowerCase().replace(/[^а-яё]/g, '');
-  // Открытое мужское окончание («ты» — «красоты»): берём и предшествующую согласную
-  if (raw.length === 1) {
-    const before = line.slice(0, vowelPos).toLowerCase().replace(/[^а-яё]/g, '');
-    const c = before[before.length - 1];
-    if (c && !isVowel(c)) raw = c + raw;
-  }
-  raw = raw.replace(/ться$|тся$/, 'ца').replace(/[ьъ]/g, '');
-  let out = ''; let seenStressed = false;
-  for (let i = 0; i < raw.length; i++) {
-    let c = raw[i];
+export function rhymeKey(before: string, raw: string): string {
+  before = before.toLowerCase().replace(/[^а-яё]/g, '');
+  raw = raw.toLowerCase().replace(/[^а-яё]/g, '');
+  if (!raw) return '';
+  const prev = before[before.length - 1];
+  let prefix = '';
+  if (raw.length === 1 && prev && !isVowel(prev) && prev !== 'ь' && prev !== 'ъ') prefix = prev;
+  raw = raw.replace(/ться$|тся$/, 'ца');
+  // непроизносимые согласные: «прелестный», «поздно», «солнце», «чувство»
+  raw = raw.replace(/стн/g, 'сн').replace(/здн/g, 'зн').replace(/лнц/g, 'нц').replace(/вств/g, 'ств');
+  const toks: string[] = [];
+  let seenStressed = false;
+  const src = prefix + raw;
+  const lastIsVowelOrSign = (i: number) => {
+    const c = i > 0 ? src[i - 1] : (prefix ? undefined : prev);
+    return c === undefined || isVowel(c) || c === 'ь' || c === 'ъ';
+  };
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === 'ь' || c === 'ъ') {
+      const nx = src[i + 1];
+      if (nx && SOFTENS.includes(nx)) { /* йот добавится у гласной */ }
+      if (c === 'ь') softenLast(toks);
+      continue;
+    }
     if (isVowel(c)) {
-      c = VOWEL_MAP[c] ?? c;
-      if (seenStressed) c = REDUCE[c] ?? c; // заударные гласные редуцируются
+      // йот перед ударной гласной в начале окончания учитываем только в открытом слоге («моя́ — твоя́»)
+      if (IOT.includes(c) && lastIsVowelOrSign(i) && (i > 0 || raw.length === 1)) toks.push('й');
+      else if (SOFTENS.includes(c)) softenLast(toks);
+      let v = VOWEL_MAP[c] ?? c;
+      if (seenStressed) v = REDUCE[v] ?? v;
       seenStressed = true;
-    } else if (i === raw.length - 1) c = DEVOICE[c] ?? c;
-    if (out[out.length - 1] !== c) out += c;
+      toks.push(v);
+    } else toks.push(c);
   }
-  return out;
+  // оглушение конечной согласной и звонкой перед глухой («лачу́жка» → [шк])
+  for (let i = toks.length - 1; i >= 0; i--) {
+    const t = toks[i]; if (isVowel(t[0])) continue;
+    const nx = toks[i + 1];
+    if (nx === undefined || VOICELESS.includes(nx[0])) toks[i] = (DEVOICE[t[0]] ?? t[0]) + t.slice(1);
+  }
+  return toks.filter((t, i) => t !== toks[i - 1]).join('');
+}
+function softenLast(toks: string[]) {
+  const t = toks[toks.length - 1];
+  if (t && t.length === 1 && !isVowel(t) && !NO_SOFT.includes(t)) toks[toks.length - 1] = t + "'";
+}
+function rhymeTail(line: string, vowelPos: number): string {
+  return rhymeKey(line.slice(0, vowelPos), line.slice(vowelPos));
+}
+/** Ключ слова при известном ударении (индекс гласной). */
+export function wordKey(word: string, stress: number): string {
+  let k = -1;
+  for (let i = 0; i < word.length; i++) if (isVowel(word[i])) { k++; if (k === stress) return rhymeKey(word.slice(0, i), word.slice(i)); }
+  return '';
+}
+const tokens = (k: string) => k.match(/.'?/g) ?? [];
+/** Ключ приблизительной рифмы: без мягкости, все согласные оглушены, без конечного «й». */
+export function approxKey(k: string): string {
+  // заударные гласные (кроме «у») сводятся к одному нейтральному: «обветша́лой — запозда́лый»
+  let seen = false;
+  const t = tokens(k).map((x) => { const c = x[0]; if (isVowel(c)) { const r = seen && c !== 'у' ? 'ъ' : c; seen = true; return r; } return DEVOICE[c] ?? c; });
+  if (t.length > 2 && t[t.length - 1] === 'й') t.pop();
+  return t.filter((x, i) => x !== t[i - 1]).join('');
 }
 
-function lev(a: string, b: string): number {
+function lev(a: string[], b: string[]): number {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
   for (let i = 1; i <= a.length; i++)
@@ -122,15 +177,28 @@ function lev(a: string, b: string): number {
   return d[a.length][b.length];
 }
 
+export type RhymeLevel = 'exact' | 'approx' | 'weak';
+export const LEVEL_RU: Record<RhymeLevel, string> = { exact: 'точная', approx: 'приблизительная', weak: 'слабая' };
+
+/** Качество созвучия двух ключей: точная, приблизительная, слабая (ассонанс) или null — не рифма. */
+export function rhymeLevel(a: string, b: string): RhymeLevel | null {
+  if (!a || !b) return null;
+  if (a === b) return 'exact';
+  const pa = approxKey(a), pb = approxKey(b);
+  if (pa === pb) return 'approx';
+  const ta = [...pa], tb = [...pb];
+  const va = ta.findIndex(isVowel), vb = tb.findIndex(isVowel);
+  if (va < 0 || vb < 0 || ta[va] !== tb[vb]) return null;
+  // Открытая мужская: «аду́ — гробу́», «ты — красоты́» — совпадает ударная гласная на конце
+  if (va === ta.length - 1 && vb === tb.length - 1) return 'approx';
+  // Слабая: одна замена сонорного на сонорный («ве́тер — све́тел»)
+  if (ta.length !== tb.length || ta.length < 3 || lev(ta, tb) !== 1) return null;
+  const i = ta.findIndex((c, j) => c !== tb[j]);
+  return SONORANT.includes(ta[i]) && SONORANT.includes(tb[i]) ? 'weak' : null;
+}
+
 export function rhymes(a: string, b: string): boolean {
-  if (!a || !b) return false;
-  if (a === b) return true;
-  const va = a.search(/[аоэуи]/), vb = b.search(/[аоэуи]/);
-  if (va < 0 || vb < 0 || a[va] !== b[vb]) return false;
-  const ta = a.slice(va), tb = b.slice(vb);
-  // Открытые мужские («аду́ — гробу́», «ты — красоты́») рифмуются по ударной гласной
-  if (ta === tb) return true;
-  return Math.min(ta.length, tb.length) >= 3 && lev(ta, tb) <= 1;
+  return rhymeLevel(a, b) !== null;
 }
 
 const LETTERS = 'АБВГДЕЖЗИКЛМНОПРСТ';
@@ -245,11 +313,9 @@ export function wordTail(word: string, dict: StressDict): string {
   return l.last >= 0 ? rhymeTail(l.text, l.syls[l.last].pos) : '';
 }
 
-/** Точная (true), неточная (false) или не рифма (null). */
-export function rhymeKind(a: string, b: string): boolean | null {
-  if (!a || !b || !rhymes(a, b)) return null;
-  const va = a.search(/[аоэуи]/), vb = b.search(/[аоэуи]/);
-  return a.slice(va) === b.slice(vb);
+/** Уровень рифмы двух ключей (см. rhymeLevel). */
+export function rhymeKind(a: string, b: string): RhymeLevel | null {
+  return rhymeLevel(a, b);
 }
 
 export function analyze(text: string, dict: StressDict): Poem {
@@ -312,7 +378,7 @@ export function analyze(text: string, dict: StressDict): Poem {
       // Строки без слогов (заголовки, даты, разделители) в рифмовке не участвуют
       if (l.syls.length === 0) { l.letter = ''; return; }
       let letter = '';
-      for (let p = 0; p < k; p++) if (group[p].letter && rhymes(l.tail, group[p].tail)) { letter = group[p].letter.toUpperCase(); group[p].partner = true; l.partner = true; break; }
+      for (let p = 0; p < k; p++) { const lv = group[p].letter ? rhymeLevel(l.tail, group[p].tail) : null; if (lv) { letter = group[p].letter.toUpperCase(); group[p].partner = true; l.partner = true; l.rlevel = lv; if (!group[p].rlevel || lv === 'weak') group[p].rlevel = lv; break; } }
       if (!letter) letter = LETTERS[next++ % LETTERS.length];
       l.letter = l.end === 'М' ? letter.toLowerCase() : letter;
     });

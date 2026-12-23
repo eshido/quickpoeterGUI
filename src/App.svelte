@@ -17,6 +17,7 @@
   import { wordAt } from './lib/analysis';
   import Resizer from './components/Resizer.svelte';
   import RhythmLab from './components/rhythm/RhythmLab.svelte';
+  import BeatLab from './components/beat/BeatLab.svelte';
   import TheoryBook from './components/book/TheoryBook.svelte';
   import Trainer from './components/trainer/Trainer.svelte';
 
@@ -81,6 +82,7 @@
     {#if app.view === 'book'}<TheoryBook />
     {:else if app.view === 'trainer'}<Trainer />
     {:else if app.view === 'rhythm'}<RhythmLab />
+    {:else if app.view === 'beat'}<BeatLab />
     {:else}
     {#if app.settings.panel !== 'editor'}
       <aside class="left scroll" aria-label={TITLES[app.settings.panel]}>

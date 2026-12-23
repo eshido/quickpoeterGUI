@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { app } from '../../lib/state.svelte';
   import * as api from '../../lib/api';
-  import { fitLine, rhymeKind, wordTail, METERS, type Fit } from '../../lib/analysis';
+  import { fitLine, rhymeKind, wordTail, wordKey, LEVEL_RU, METERS, type Fit } from '../../lib/analysis';
   import { buildCorpus, pick, RHYME_TARGETS, type LineTask, type MeterTask } from '../../lib/corpus';
   import Verse from '../Verse.svelte';
   import Cells from '../Cells.svelte';
@@ -62,10 +62,11 @@
     const score = rScore, n = found.filter((f) => f.pts > 0).length;
     app.stats((s) => { s.rhyme.games++; s.rhyme.best = Math.max(s.rhyme.best, score); s.rhyme.words += n; });
     try {
-      const r = await api.getRhymes(target, 60, null, []);
-      const d = await app.ensureWords(r.map((x) => x.word).join(' '));
-      const have = new Set(found.map((f) => f.w));
-      ideas = r.map((x) => x.word).filter((w) => !have.has(w) && rhymeKind(targetTail, wordTail(w, d)) !== null).slice(0, 16);
+      // Подсказки — только точные и приблизительные рифмы из индекса окончаний, без самого слова
+      const r = await api.exactRhymes(target, null, 60);
+      const have = new Set([target, ...found.map((f) => f.w)]);
+      ideas = r.filter((x) => !have.has(x.word)).map((x) => ({ x, k: rhymeKind(targetTail, wordKey(x.word, x.stress)) }))
+        .filter((o) => o.k === 'exact' || o.k === 'approx').map((o) => o.x.word).slice(0, 16);
     } catch { ideas = []; }
   }
   async function submitGuess() {
@@ -79,15 +80,15 @@
     const tail = wordTail(raw, d);
     if (!tail) { found = [{ w: bare, pts: 0, note: 'нет в словаре — поставьте ударение: «сло\'во»' }, ...found]; return; }
     const k = rhymeKind(targetTail, tail);
-    const pts = k === true ? 2 : k === false ? 1 : 0;
-    found = [{ w: bare, pts, note: k === true ? 'точная' : k === false ? 'неточная' : 'не рифмуется' }, ...found];
+    const pts = k === 'exact' ? 2 : k ? 1 : 0;
+    found = [{ w: bare, pts, note: k ? LEVEL_RU[k] : 'не рифмуется' }, ...found];
   }
 
   // ---------- Допиши строку ----------
   let lt = $state<LineTask | null>(null);
   let given = $state<Fit | null>(null);
   let answer = $state('');
-  let lRes = $state<{ fit: Fit; meter: boolean; feet: boolean; rhyme: boolean | null } | null>(null);
+  let lRes = $state<{ fit: Fit; meter: boolean; feet: boolean; rhyme: ReturnType<typeof rhymeKind> } | null>(null);
   let reveal = $state(false);
   function nextLine() {
     if (!corpus?.line.length) return;
@@ -209,7 +210,7 @@
           <div class="checks">
             <span class:good={lRes.meter} class:bad={!lRes.meter}>{lRes.meter ? '✓' : '✗'} {lt.name.toLowerCase()}{lRes.meter ? '' : ': ударения на слабых местах'}</span>
             <span class:good={lRes.feet} class:bad={!lRes.feet}>{lRes.feet ? '✓' : '✗'} стоп: {lRes.fit.feet} из {lt.feet}</span>
-            <span class:good={lRes.rhyme !== null} class:bad={lRes.rhyme === null}>{lRes.rhyme === true ? '✓ точная рифма' : lRes.rhyme === false ? '✓ неточная рифма' : '✗ нет рифмы'}</span>
+            <span class:good={lRes.rhyme !== null} class:bad={lRes.rhyme === null}>{lRes.rhyme ? '✓ ' + LEVEL_RU[lRes.rhyme] + ' рифма' : '✗ нет рифмы'}</span>
           </div>
           {#if lRes.fit.line.words.some((w) => w.source === 'unknown')}<div class="muted small">Есть слова не из словаря — поставьте в них ударение апострофом, иначе проверка неточна.</div>{/if}
         {/if}

@@ -27,6 +27,9 @@
   <button title="Лаборатория ритма" aria-label="Лаборатория ритма" aria-pressed={app.view === 'rhythm'} onclick={() => (app.view = app.view === 'rhythm' ? 'editor' : 'rhythm')}>
     <Icon name="rhythm" size={20} stroke={1.7} />
   </button>
+  <button title="Бит: текст под музыку" aria-label="Бит" aria-pressed={app.view === 'beat'} onclick={() => (app.view = app.view === 'beat' ? 'editor' : 'beat')}>
+    <Icon name="beat" size={20} stroke={1.7} />
+  </button>
   <button title="Тренажёр" aria-label="Тренажёр" aria-pressed={app.view === 'trainer'} onclick={() => (app.view = app.view === 'trainer' ? 'editor' : 'trainer')}>
     <Icon name="target" size={20} stroke={1.7} />
   </button>

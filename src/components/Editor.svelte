@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from '../lib/state.svelte';
-  import { ACCENT, setStress, wordAt, type Line } from '../lib/analysis';
+  import { ACCENT, setStress, wordAt, LEVEL_RU, type Line } from '../lib/analysis';
   import { lineHeightPx } from '../lib/theme';
 
   let ta: HTMLTextAreaElement | undefined = $state();
@@ -160,7 +160,7 @@
         {#each app.poem.lines as l}
           <div class="row c">
             {#if l.letter}
-              <span class="rb" class:alone={!l.partner} style:--lc={letterColor(l.letter)}>{l.letter}</span>
+              <span class="rb" class:alone={!l.partner} class:weak={l.rlevel === 'weak'} style:--lc={letterColor(l.letter)} title={l.partner ? LEVEL_RU[l.rlevel ?? 'exact'] + ' рифма' : 'Без пары'}>{l.letter}</span>
             {/if}
           </div>
         {/each}
@@ -229,4 +229,5 @@
   .rb { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: var(--r); font-size: 12px; font-weight: 700;
     color: var(--lc); background: color-mix(in srgb, var(--lc) 20%, transparent); }
   .rb.alone { background: transparent; color: var(--muted); border: 1px dashed var(--line); }
+  .rb.weak { background: transparent; color: var(--lc); border: 1px dashed var(--lc); }
 </style>

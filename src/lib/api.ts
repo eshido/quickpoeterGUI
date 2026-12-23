@@ -24,6 +24,16 @@ export async function getRhymes(word: string, topN: number, mean: string | null,
   return invoke('get_rhymes', { word, topN, mean, text });
 }
 
+export interface LeveledRhyme extends Rhyme { level: 'exact' | 'approx' }
+/** Рифмы по совпадению окончания из встроенного индекса (точные, затем приблизительные). */
+export async function exactRhymes(word: string, stress: number | null, limit = 80): Promise<LeveledRhyme[]> {
+  if (!inTauri) {
+    const m = (window as unknown as { __QP_MOCK_RHYMES__?: Record<string, LeveledRhyme[]> }).__QP_MOCK_RHYMES__;
+    return m?.[word] ?? [];
+  }
+  return invoke('exact_rhymes', { word, stress, limit });
+}
+
 export async function getThemes(): Promise<string[]> {
   if (!inTauri) return ['Art', 'Battle', 'Dark', 'Epic', 'Fear', 'Love'];
   return invoke('get_themes');

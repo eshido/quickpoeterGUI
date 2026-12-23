@@ -1,3 +1,4 @@
+import { PRESETS, clonePattern, type Pattern } from './beat';
 // Глобальное состояние приложения (Svelte 5 runes).
 
 import * as api from './api';
@@ -6,7 +7,8 @@ import { applyTokens, buildTokens, resolveDark, type CustomTokens, type Mode, ty
 
 export type Panel = 'editor' | 'library' | 'theory' | 'rhymes' | 'analysis' | 'history' | 'export' | 'help' | 'settings';
 export type Highlight = 'stress' | 'asson' | 'none';
-export type View = 'editor' | 'book' | 'trainer' | 'rhythm';
+export type View = 'editor' | 'book' | 'trainer' | 'rhythm' | 'beat';
+export interface BeatSettings { bpm: number; preset: string; pattern: Pattern; bars: number; metronome: boolean; volume: number }
 
 export interface TrainerStats {
   meter: { right: number; total: number; streak: number; best: number };
@@ -22,7 +24,7 @@ export interface Settings {
   libraryDir: string; defaultExt: 'md' | 'txt';
   autosave: boolean; snapshotOnSave: boolean; markDeviations: boolean; showPyrrhic: boolean;
   highlight: Highlight; panel: Panel; lastFile: string | null; zoom: number; trainer: TrainerStats;
-  leftWidth: number; rightWidth: number;
+  leftWidth: number; rightWidth: number; beat: BeatSettings;
 }
 
 const DEFAULTS: Settings = {
@@ -30,7 +32,8 @@ const DEFAULTS: Settings = {
   libraryDir: '', defaultExt: 'md',
   autosave: true, snapshotOnSave: true, markDeviations: true, showPyrrhic: true,
   highlight: 'stress', panel: 'library', lastFile: null, zoom: 1, trainer: EMPTY_STATS,
-  leftWidth: 280, rightWidth: 288
+  leftWidth: 280, rightWidth: 288,
+  beat: { bpm: PRESETS[0].bpm, preset: PRESETS[0].key, pattern: clonePattern(PRESETS[0].p), bars: 0, metronome: false, volume: 0.8 }
 };
 
 class App {
