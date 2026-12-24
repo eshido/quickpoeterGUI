@@ -5,6 +5,10 @@ name: Сборка
 # По тегу вида v2.1.0 — публичный релиз с обоими установщиками.
 on:
   workflow_dispatch:
+    inputs:
+      mac_runner:
+        description: 'Машина для macOS (macos-latest, macos-14, macos-15, macos-13 — Intel)'
+        default: 'macos-latest'
   push:
     tags: ['v*']
 
@@ -23,13 +27,14 @@ jobs:
             bundles: |
               src-tauri/target/release/bundle/msi/*.msi
               src-tauri/target/release/bundle/nsis/*.exe
-          - os: macos-latest
+          - os: ${{ inputs.mac_runner || 'macos-latest' }}
             name: macos
             # Универсальная сборка: Apple Silicon (M1–M4) и Intel
             args: '--target universal-apple-darwin'
             bundles: |
               src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
